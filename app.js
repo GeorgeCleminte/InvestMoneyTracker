@@ -344,7 +344,12 @@ class InvestmentApp {
         const reader = new FileReader();
         reader.onload = (e) => {
             try {
-                const investments = JSON.parse(e.target.result);
+                let investments = JSON.parse(e.target.result);
+                
+                // Daca e format vechi cu wrapper, extract investments array
+                if (investments.investments && Array.isArray(investments.investments)) {
+                    investments = investments.investments;
+                }
                 
                 if (!Array.isArray(investments)) {
                     alert('Fisierul nu contine un array de investitii!');
@@ -353,14 +358,20 @@ class InvestmentApp {
 
                 const transaction = db.transaction([storeName], 'readwrite');
                 const store = transaction.objectStore(storeName);
+                let count = 0;
 
                 investments.forEach(inv => {
-                    store.add(inv);
+                    if (inv && inv.id) {
+                        store.put(inv);  // put permite suprascriere daca ID exista
+                        count++;
+                    }
                 });
 
                 transaction.oncomplete = () => {
-                    console.log('Data imported successfully:', investments.length, 'investments');
-                    alert('✅ ' + investments.length + ' investitii importate cu succes!');
+                    console.log('Data imported successfully:', count, 'investments');
+                    alert('✅ ' + count + ' investitii importate cu succes!');
+                    // Reset file input
+                    document.getElementById('importFileInput').value = '';
                     this.loadInvestments();
                 };
 
@@ -656,36 +667,3 @@ function clearAllData() {
     };
 }
 
-function exportData() {
-    const transaction = db.transaction([storeName], 'readonly');
-    const store = transaction.objectStore(storeName);
-    const request = store.getAll();
-
-    request.onsuccess = () => {
-        const data = {
-            exportDate: new Date().toLocaleString('ro-RO'),
-            investments: request.result
-        };
-
-        const dataStr = JSON.stringify(data, null, 2);
-        const dataBlob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(dataBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `investi_${dateToDisplayFormat(new Date().toISOString().split('T')[0])}.json`.replace(/\//g, '-');
-        link.click();
-    };
-}
-
-function showDatabaseContents() {
-    const outputDiv = document.getElementById('databaseContents');
-    const transaction = db.transaction([storeName], 'readonly');
-    const store = transaction.objectStore(storeName);
-    const request = store.getAll();
-
-    request.onsuccess = () => {
-        const dataStr = JSON.stringify(request.result, null, 2);
-        outputDiv.textContent = dataStr;
-        outputDiv.style.display = 'block';
-    };
-}
