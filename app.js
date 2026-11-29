@@ -1,3 +1,28 @@
+// Firebase Configuration
+// IMPORTANT: Update with your Firebase web config from Firebase Console
+const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyAQJWG0x0YJGE8hHZKRxLdHZnHJZnH3Zo0",
+    authDomain: "investmoneytracker.firebaseapp.com",
+    projectId: "investmoneytracker",
+    storageBucket: "investmoneytracker.appspot.com",
+    messagingSenderId: "117878570412061155268",
+    appId: "1:117878570412061155268:web:a5c3f5e2b1d9e7c4f5a2b1d"
+};
+
+let firebaseDb;
+let isFirebaseReady = false;
+
+// Initialize Firebase
+try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    firebaseDb = firebase.database();
+    isFirebaseReady = true;
+    console.log('Firebase Initialized');
+} catch (error) {
+    console.error('Firebase Error:', error);
+    isFirebaseReady = false;
+}
+
 // Date Format Helpers - Convert between YYYY-MM-DD and DD/MM/YYYY
 function dateToDisplayFormat(dateStr) {
     if (!dateStr) return '';
@@ -164,8 +189,24 @@ class InvestmentApp {
             const request = store.add(investment);
 
             request.onsuccess = () => {
-                console.log('Investment saved:', request.result);
-                resolve(request.result);
+                const investmentId = request.result;
+                console.log('Investment saved to IndexedDB:', investmentId);
+                
+                // Also save to Firebase
+                if (isFirebaseReady) {
+                    investment.id = investmentId;
+                    firebaseDb.ref('investments/' + investmentId).set(investment)
+                        .then(() => {
+                            console.log('Investment synced to Firebase:', investmentId);
+                            resolve(investmentId);
+                        })
+                        .catch(error => {
+                            console.error('Firebase save error:', error);
+                            resolve(investmentId); // Still resolve even if Firebase fails
+                        });
+                } else {
+                    resolve(investmentId);
+                }
             };
 
             request.onerror = () => {
@@ -175,8 +216,29 @@ class InvestmentApp {
         });
     }
 
-    // Load Investments
+    // Load Investments from Firebase (with sync)
     async loadInvestments() {
+        // If Firebase is ready, load from Firebase instead
+        if (isFirebaseReady) {
+            return new Promise((resolve) => {
+                firebaseDb.ref('investments').on('value', (snapshot) => {
+                    const firebaseData = snapshot.val();
+                    const investments = firebaseData ? Object.values(firebaseData) : [];
+                    
+                    // Clear local IndexedDB and sync with Firebase
+                    this.syncFromFirebase(investments).then(() => {
+                        resolve(investments);
+                    });
+                });
+            });
+        } else {
+            // Fallback to IndexedDB only
+            return this.loadFromIndexedDB();
+        }
+    }
+
+    // Load from IndexedDB only
+    loadFromIndexedDB() {
         return new Promise((resolve, reject) => {
             const transaction = db.transaction([storeName], 'readonly');
             const store = transaction.objectStore(storeName);
@@ -195,6 +257,30 @@ class InvestmentApp {
             request.onerror = () => {
                 console.error('Error loading investments:', request.error);
                 reject(request.error);
+            };
+        });
+    }
+
+    // Sync Firebase data to IndexedDB
+    syncFromFirebase(investments) {
+        return new Promise((resolve) => {
+            const transaction = db.transaction([storeName], 'readwrite');
+            const store = transaction.objectStore(storeName);
+            const clearRequest = store.clear();
+
+            clearRequest.onsuccess = () => {
+                investments.forEach(inv => {
+                    if (inv && inv.id) {
+                        store.add(inv);
+                    }
+                });
+                transaction.oncomplete = () => {
+                    this.renderInvestments(investments);
+                    this.updateMaturityBadge(investments);
+                    this.checkAndAutoShowMaturity(investments);
+                    this.updateStatistics();
+                    resolve();
+                };
             };
         });
     }
@@ -499,9 +585,27 @@ class InvestmentApp {
                     'keep_invested': 'reinvestit cu succes'
                 };
                 alert(`Investiție ${actionMap[action] || action}!`);
-                this.closeModal('maturityModal');
-                this.loadInvestments();
-                this.updateStatistics();
+                
+                // Also update in Firebase
+                if (isFirebaseReady) {
+                    firebaseDb.ref('investments/' + inv.id).set(inv)
+                        .then(() => {
+                            console.log('Investment updated in Firebase:', inv.id);
+                            this.closeModal('maturityModal');
+                            this.loadInvestments();
+                            this.updateStatistics();
+                        })
+                        .catch(error => {
+                            console.error('Firebase update error:', error);
+                            this.closeModal('maturityModal');
+                            this.loadInvestments();
+                            this.updateStatistics();
+                        });
+                } else {
+                    this.closeModal('maturityModal');
+                    this.loadInvestments();
+                    this.updateStatistics();
+                }
             };
         };
     }
@@ -516,8 +620,24 @@ class InvestmentApp {
 
         request.onsuccess = () => {
             alert('Investiție ștearsă');
-            this.loadInvestments();
-            this.updateStatistics();
+            
+            // Also delete from Firebase
+            if (isFirebaseReady) {
+                firebaseDb.ref('investments/' + id).remove()
+                    .then(() => {
+                        console.log('Investment removed from Firebase:', id);
+                        this.loadInvestments();
+                        this.updateStatistics();
+                    })
+                    .catch(error => {
+                        console.error('Firebase delete error:', error);
+                        this.loadInvestments();
+                        this.updateStatistics();
+                    });
+            } else {
+                this.loadInvestments();
+                this.updateStatistics();
+            }
         };
     }
 
@@ -564,8 +684,24 @@ class InvestmentApp {
             const updateRequest = store.put(inv);
             updateRequest.onsuccess = () => {
                 alert('Notă salvată!');
-                this.closeModal('editModal');
-                this.loadInvestments();
+                
+                // Also update in Firebase
+                if (isFirebaseReady) {
+                    firebaseDb.ref('investments/' + inv.id).set(inv)
+                        .then(() => {
+                            console.log('Note updated in Firebase:', inv.id);
+                            this.closeModal('editModal');
+                            this.loadInvestments();
+                        })
+                        .catch(error => {
+                            console.error('Firebase update error:', error);
+                            this.closeModal('editModal');
+                            this.loadInvestments();
+                        });
+                } else {
+                    this.closeModal('editModal');
+                    this.loadInvestments();
+                }
             };
         };
     }
