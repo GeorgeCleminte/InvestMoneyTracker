@@ -43,7 +43,16 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "YOUR_EAS_PROJECT_ID"
+        "projectId": "investmoneytracker"
+      },
+      "firebase": {
+        "apiKey": "AIzaSyDGe99TeemNOanifI8cFeJZxEySJHY0YZI",
+        "authDomain": "investmoneytracker.firebaseapp.com",
+        "projectId": "investmoneytracker",
+        "storageBucket": "investmoneytracker.firebasestorage.app",
+        "messagingSenderId": "80800605328",
+        "appId": "1:80800605328:web:ca46b385782937db74e415",
+        "measurementId": "G-64CYSFMJ01"
       }
     }
   }
