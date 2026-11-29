@@ -672,11 +672,15 @@ class InvestmentApp {
 
                 const activeCount = investments.filter(inv => inv.status === 'active').length;
 
-                document.getElementById('totalInvested').textContent = `${totalInvested.toFixed(2)} RON`;
-                document.getElementById('totalEarnings').textContent = `${totalEarnings.toFixed(2)} RON`;
-                document.getElementById('activeCount').textContent = activeCount;
-                document.getElementById('totalCount').textContent = investments.length;
-                document.getElementById('lastSync').textContent = new Date().toLocaleString('ro-RO');
+                // Update elements if they exist
+                const totalInvestedEl = document.getElementById('totalInvested');
+                if (totalInvestedEl) totalInvestedEl.textContent = `${totalInvested.toFixed(2)} RON`;
+                
+                const totalEarningsEl = document.getElementById('totalEarnings');
+                if (totalEarningsEl) totalEarningsEl.textContent = `${totalEarnings.toFixed(2)} RON`;
+                
+                const activeCountEl = document.getElementById('activeCount');
+                if (activeCountEl) activeCountEl.textContent = activeCount;
 
                 // Update badge
                 this.updateMaturityBadge(investments);
