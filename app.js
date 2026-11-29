@@ -51,6 +51,7 @@ async function loadFromFirebase() {
     }
 }
 
+// Initialize: Load from Firebase and populate IndexedDB
 // Date Format Helpers - Convert between YYYY-MM-DD and DD/MM/YYYY
 function dateToDisplayFormat(dateStr) {
     if (!dateStr) return '';
@@ -87,10 +88,29 @@ class InvestmentApp {
                 reject(request.error);
             };
 
-            request.onsuccess = () => {
+            request.onsuccess = async () => {
                 db = request.result;
                 console.log('DB Initialized');
                 this.updateDBStatus('Conectat');
+                
+                // Load from Firebase first, save to IndexedDB, then render
+                const firebaseData = await loadFromFirebase();
+                
+                if (firebaseData) {
+                    console.log('💾 Saving Firebase data to IndexedDB...');
+                    const transaction = db.transaction([storeName], 'readwrite');
+                    const store = transaction.objectStore(storeName);
+                    
+                    // Convert Firebase object to array and save each investment
+                    for (const key in firebaseData) {
+                        const investment = firebaseData[key];
+                        if (investment && investment.id) {
+                            store.put(investment);
+                        }
+                    }
+                }
+                
+                // Now render from IndexedDB
                 this.loadInvestments();
                 this.updateStatistics();
                 resolve(db);
