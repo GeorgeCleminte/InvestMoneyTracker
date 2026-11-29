@@ -1,0 +1,53 @@
+name: Build APK with Expo EAS
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: mobile/package-lock.json
+
+    - name: Install Expo CLI
+      run: npm install -g eas-cli
+
+    - name: Install dependencies
+      working-directory: mobile
+      run: npm install
+
+    - name: Build APK with EAS
+      working-directory: mobile
+      run: eas build --platform android --non-interactive
+      env:
+        EAS_BUILD_PROFILE: production
+        EAS_NO_VCS: true
+      continue-on-error: true
+
+    - name: Wait for build
+      run: sleep 30
+
+    - name: Download build artifact
+      working-directory: mobile
+      run: eas build:run --platform android
+      continue-on-error: true
+
+    - name: Upload APK
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: app-apk
+        path: mobile/build/*.apk
+        retention-days: 30
+      continue-on-error: true
