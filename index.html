@@ -78,6 +78,16 @@
                     <span class="stat-value" id="activeCount">0</span>
                 </div>
             </div>
+            
+            <!-- Data Management Section -->
+            <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #eee;">
+                <h3 style="color: #666; margin-bottom: 15px;">Gestionare Date</h3>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn btn-primary" onclick="app.exportData()" title="Descarca datele ca JSON">💾 Export Datele</button>
+                    <button class="btn" onclick="document.getElementById('importFileInput').click()" title="Île datele dintr-un fisier JSON">📁 Import Datele</button>
+                    <input type="file" id="importFileInput" accept=".json" style="display: none;" onchange="app.importData(event)">
+                </div>
+            </div>
         </div>
     </div>
 

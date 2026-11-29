@@ -316,7 +316,65 @@ class InvestmentApp {
         }).join('');
     }
 
-    // Show Investment Details
+    // Export data to JSON file
+    exportData() {
+        const transaction = db.transaction([storeName], 'readonly');
+        const store = transaction.objectStore(storeName);
+        const request = store.getAll();
+
+        request.onsuccess = () => {
+            const investments = request.result;
+            const dataStr = JSON.stringify(investments, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `InvestMoneyTracker_${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+            console.log('Data exported successfully:', investments.length, 'investments');
+        };
+    }
+
+    // Import data from JSON file
+    importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const investments = JSON.parse(e.target.result);
+                
+                if (!Array.isArray(investments)) {
+                    alert('Fisierul nu contine un array de investitii!');
+                    return;
+                }
+
+                const transaction = db.transaction([storeName], 'readwrite');
+                const store = transaction.objectStore(storeName);
+
+                investments.forEach(inv => {
+                    store.add(inv);
+                });
+
+                transaction.oncomplete = () => {
+                    console.log('Data imported successfully:', investments.length, 'investments');
+                    alert('✅ ' + investments.length + ' investitii importate cu succes!');
+                    this.loadInvestments();
+                };
+
+                transaction.onerror = () => {
+                    alert('❌ Eroare la importare. Verificati ca datele sa fie valide.');
+                    console.error('Import error:', transaction.error);
+                };
+            } catch (error) {
+                alert('❌ Eroare la citirea fisierului: ' + error.message);
+                console.error('File read error:', error);
+            }
+        };
+        reader.readAsText(file);
+    }
     showDetails(id) {
         const transaction = db.transaction([storeName], 'readonly');
         const store = transaction.objectStore(storeName);
