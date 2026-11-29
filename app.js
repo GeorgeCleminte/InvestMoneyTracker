@@ -96,18 +96,39 @@ class InvestmentApp {
                 // Load from Firebase first, save to IndexedDB, then render
                 const firebaseData = await loadFromFirebase();
                 
-                if (firebaseData) {
-                    console.log('💾 Saving Firebase data to IndexedDB...');
-                    const transaction = db.transaction([storeName], 'readwrite');
-                    const store = transaction.objectStore(storeName);
+                if (firebaseData && Object.keys(firebaseData).length > 0) {
+                    console.log('💾 Saving', Object.keys(firebaseData).length, 'investments from Firebase to IndexedDB...');
                     
-                    // Convert Firebase object to array and save each investment
-                    for (const key in firebaseData) {
-                        const investment = firebaseData[key];
-                        if (investment && investment.id) {
-                            store.put(investment);
+                    // Wait for transaction to complete
+                    await new Promise((resolveTransaction, rejectTransaction) => {
+                        const transaction = db.transaction([storeName], 'readwrite');
+                        const store = transaction.objectStore(storeName);
+                        
+                        // Convert Firebase object to array and save each investment
+                        for (const key in firebaseData) {
+                            const investment = firebaseData[key];
+                            if (investment && typeof investment === 'object') {
+                                // Ensure investment has an id
+                                if (!investment.id) {
+                                    investment.id = parseInt(key);
+                                }
+                                console.log('  → Saving investment:', investment.id);
+                                store.put(investment);
+                            }
                         }
-                    }
+                        
+                        transaction.oncomplete = () => {
+                            console.log('✅ All Firebase data saved to IndexedDB');
+                            resolveTransaction();
+                        };
+                        
+                        transaction.onerror = () => {
+                            console.error('Transaction error:', transaction.error);
+                            rejectTransaction(transaction.error);
+                        };
+                    });
+                } else {
+                    console.log('No Firebase data to load (first time or empty)');
                 }
                 
                 // Now render from IndexedDB
