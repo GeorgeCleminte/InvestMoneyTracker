@@ -55,3 +55,4 @@ See [FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md) for detailed Firebase configurat
 - **Backend**: Firebase Realtime Database, Firebase Auth, FCM
 - **Local DB**: SQLite
 - **Web**: HTML5, CSS3, JavaScript (IndexedDB)
+ 
