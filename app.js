@@ -1,26 +1,54 @@
-// Firebase Configuration
-// IMPORTANT: Update with your Firebase web config from Firebase Console
+// Firebase REST API Configuration
 const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAQJWG0x0YJGE8hHZKRxLdHZnHJZnH3Zo0",
-    authDomain: "investmoneytracker.firebaseapp.com",
     projectId: "investmoneytracker",
-    storageBucket: "investmoneytracker.appspot.com",
-    messagingSenderId: "117878570412061155268",
-    appId: "1:117878570412061155268:web:a5c3f5e2b1d9e7c4f5a2b1d"
+    databaseURL: "https://investmoneytracker-default-rtdb.europe-west1.firebaseio.com"
 };
 
-let firebaseDb;
-let isFirebaseReady = false;
+let syncInProgress = false;
 
-// Initialize Firebase
-try {
-    firebase.initializeApp(FIREBASE_CONFIG);
-    firebaseDb = firebase.database();
-    isFirebaseReady = true;
-    console.log('Firebase Initialized');
-} catch (error) {
-    console.error('Firebase Error:', error);
-    isFirebaseReady = false;
+// Firebase REST API - Sync investments to cloud
+async function syncToFirebase(investments) {
+    if (syncInProgress) return;
+    syncInProgress = true;
+    
+    try {
+        const url = `${FIREBASE_CONFIG.databaseURL}/investments.json`;
+        const response = await fetch(url, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(investments)
+        });
+        
+        if (response.ok) {
+            console.log('✅ Synced to Firebase:', investments.length, 'investments');
+        } else {
+            console.error('Firebase sync error:', response.status);
+        }
+    } catch (error) {
+        console.log('Firebase sync failed (offline OK):', error.message);
+    } finally {
+        syncInProgress = false;
+    }
+}
+
+// Firebase REST API - Load investments from cloud
+async function loadFromFirebase() {
+    try {
+        const url = `${FIREBASE_CONFIG.databaseURL}/investments.json`;
+        const response = await fetch(url);
+        
+        if (!response.ok) {
+            console.log('Firebase load: No cloud data yet');
+            return null;
+        }
+        
+        const data = await response.json();
+        console.log('✅ Loaded from Firebase:', data ? Object.keys(data).length : 0, 'investments');
+        return data;
+    } catch (error) {
+        console.log('Firebase load failed (offline OK):', error.message);
+        return null;
+    }
 }
 
 // Date Format Helpers - Convert between YYYY-MM-DD and DD/MM/YYYY
@@ -191,22 +219,11 @@ class InvestmentApp {
             request.onsuccess = () => {
                 const investmentId = request.result;
                 console.log('Investment saved to IndexedDB:', investmentId);
+                investment.id = investmentId;
                 
-                // Also save to Firebase
-                if (isFirebaseReady) {
-                    investment.id = investmentId;
-                    firebaseDb.ref('investments/' + investmentId).set(investment)
-                        .then(() => {
-                            console.log('Investment synced to Firebase:', investmentId);
-                            resolve(investmentId);
-                        })
-                        .catch(error => {
-                            console.error('Firebase save error:', error);
-                            resolve(investmentId); // Still resolve even if Firebase fails
-                        });
-                } else {
-                    resolve(investmentId);
-                }
+                // Async sync to Firebase (non-blocking)
+                this.loadAllAndSync();
+                resolve(investmentId);
             };
 
             request.onerror = () => {
@@ -216,29 +233,20 @@ class InvestmentApp {
         });
     }
 
-    // Load Investments from Firebase (with sync)
-    async loadInvestments() {
-        // If Firebase is ready, load from Firebase instead
-        if (isFirebaseReady) {
-            return new Promise((resolve) => {
-                firebaseDb.ref('investments').on('value', (snapshot) => {
-                    const firebaseData = snapshot.val();
-                    const investments = firebaseData ? Object.values(firebaseData) : [];
-                    
-                    // Clear local IndexedDB and sync with Firebase
-                    this.syncFromFirebase(investments).then(() => {
-                        resolve(investments);
-                    });
-                });
-            });
-        } else {
-            // Fallback to IndexedDB only
-            return this.loadFromIndexedDB();
-        }
+    // Load all investments and sync to Firebase
+    async loadAllAndSync() {
+        const transaction = db.transaction([storeName], 'readonly');
+        const store = transaction.objectStore(storeName);
+        const request = store.getAll();
+
+        request.onsuccess = () => {
+            const investments = request.result;
+            syncToFirebase(investments);
+        };
     }
 
-    // Load from IndexedDB only
-    loadFromIndexedDB() {
+    // Load Investments from IndexedDB (main source of truth)
+    async loadInvestments() {
         return new Promise((resolve, reject) => {
             const transaction = db.transaction([storeName], 'readonly');
             const store = transaction.objectStore(storeName);
@@ -262,29 +270,6 @@ class InvestmentApp {
     }
 
     // Sync Firebase data to IndexedDB
-    syncFromFirebase(investments) {
-        return new Promise((resolve) => {
-            const transaction = db.transaction([storeName], 'readwrite');
-            const store = transaction.objectStore(storeName);
-            const clearRequest = store.clear();
-
-            clearRequest.onsuccess = () => {
-                investments.forEach(inv => {
-                    if (inv && inv.id) {
-                        store.add(inv);
-                    }
-                });
-                transaction.oncomplete = () => {
-                    this.renderInvestments(investments);
-                    this.updateMaturityBadge(investments);
-                    this.checkAndAutoShowMaturity(investments);
-                    this.updateStatistics();
-                    resolve();
-                };
-            };
-        });
-    }
-
     // Get Matured Investments
     getMaturendInvestments(investments) {
         return investments.filter(inv => {
@@ -586,26 +571,11 @@ class InvestmentApp {
                 };
                 alert(`Investiție ${actionMap[action] || action}!`);
                 
-                // Also update in Firebase
-                if (isFirebaseReady) {
-                    firebaseDb.ref('investments/' + inv.id).set(inv)
-                        .then(() => {
-                            console.log('Investment updated in Firebase:', inv.id);
-                            this.closeModal('maturityModal');
-                            this.loadInvestments();
-                            this.updateStatistics();
-                        })
-                        .catch(error => {
-                            console.error('Firebase update error:', error);
-                            this.closeModal('maturityModal');
-                            this.loadInvestments();
-                            this.updateStatistics();
-                        });
-                } else {
-                    this.closeModal('maturityModal');
-                    this.loadInvestments();
-                    this.updateStatistics();
-                }
+                // Sync to Firebase after maturity action
+                this.loadAllAndSync();
+                this.closeModal('maturityModal');
+                this.loadInvestments();
+                this.updateStatistics();
             };
         };
     }
@@ -620,24 +590,10 @@ class InvestmentApp {
 
         request.onsuccess = () => {
             alert('Investiție ștearsă');
-            
-            // Also delete from Firebase
-            if (isFirebaseReady) {
-                firebaseDb.ref('investments/' + id).remove()
-                    .then(() => {
-                        console.log('Investment removed from Firebase:', id);
-                        this.loadInvestments();
-                        this.updateStatistics();
-                    })
-                    .catch(error => {
-                        console.error('Firebase delete error:', error);
-                        this.loadInvestments();
-                        this.updateStatistics();
-                    });
-            } else {
-                this.loadInvestments();
-                this.updateStatistics();
-            }
+            // Sync to Firebase after delete
+            this.loadAllAndSync();
+            this.loadInvestments();
+            this.updateStatistics();
         };
     }
 
@@ -685,23 +641,10 @@ class InvestmentApp {
             updateRequest.onsuccess = () => {
                 alert('Notă salvată!');
                 
-                // Also update in Firebase
-                if (isFirebaseReady) {
-                    firebaseDb.ref('investments/' + inv.id).set(inv)
-                        .then(() => {
-                            console.log('Note updated in Firebase:', inv.id);
-                            this.closeModal('editModal');
-                            this.loadInvestments();
-                        })
-                        .catch(error => {
-                            console.error('Firebase update error:', error);
-                            this.closeModal('editModal');
-                            this.loadInvestments();
-                        });
-                } else {
-                    this.closeModal('editModal');
-                    this.loadInvestments();
-                }
+                // Sync to Firebase after edit
+                this.loadAllAndSync();
+                this.closeModal('editModal');
+                this.loadInvestments();
             };
         };
     }
