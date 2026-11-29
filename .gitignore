@@ -1,0 +1,34 @@
+# Android
+android/.gradle/
+android/build/
+android/.idea/
+android/local.properties
+android/app/google-services.json
+android/app/.cxx/
+android/*.jks
+android/*.keystore
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Web
+node_modules/
+npm-debug.log
+
+# Gradle
+.gradle/
+*.class
+
+# Firebase
+.env
+.env.local
+
+# General
+*.log
+*.bak
+Thumbs.db

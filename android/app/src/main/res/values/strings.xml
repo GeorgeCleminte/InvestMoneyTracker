@@ -1,0 +1,19 @@
+<!-- strings.xml - Add to android/app/src/main/res/values/ -->
+<resources>
+    <string name="app_name">InvestMoneyTracker</string>
+    <string name="app_description">Track your investments with automatic notifications</string>
+    <string name="tab_investments">Investments</string>
+    <string name="tab_add_new">Add New</string>
+    <string name="tab_statistics">Statistics</string>
+    <string name="label_amount">Amount (RON)</string>
+    <string name="label_date">Investment Date</string>
+    <string name="label_interest_rate">Interest Rate (%)</string>
+    <string name="label_notes">Notes</string>
+    <string name="button_save">Save Investment</string>
+    <string name="button_delete">Delete</string>
+    <string name="label_total_invested">Total Invested</string>
+    <string name="label_total_earnings">Total Earnings</string>
+    <string name="label_active_investments">Active Investments</string>
+    <string name="notification_title">Investment Matured</string>
+    <string name="notification_body">One of your investments has reached maturity</string>
+</resources>
