@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>InvestMoneyTracker - Web Test</title>
+    <title>InvestMoneyTracker - Interfață de Test</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,84 +11,73 @@
         <!-- Header -->
         <header class="header">
             <h1>💰 InvestMoneyTracker</h1>
-            <p>Test Interface - Local Storage with IndexedDB</p>
-            <button class="btn btn-secondary" onclick="clearAllData()">Clear All Data</button>
+            <div class="header-actions">
+                <div id="maturityBadge" class="maturity-badge" style="display: none;">
+                    <span class="badge-count">0</span> Investiție(ii) Maturată(e)!
+                </div>
+            </div>
         </header>
 
         <!-- Navigation Tabs -->
         <div class="tabs">
-            <button class="tab-btn active" data-tab="investments">Investments</button>
-            <button class="tab-btn" data-tab="add">Add New</button>
-            <button class="tab-btn" data-tab="statistics">Statistics</button>
-            <button class="tab-btn" data-tab="debug">Debug</button>
+            <button class="tab-btn active" data-tab="investments">Investiții</button>
+            <button class="tab-btn" data-tab="add">Investitie noua</button>
+            <button class="tab-btn" data-tab="statistics">Statistici</button>
         </div>
 
         <!-- Investments Tab -->
         <div class="tab-content active" id="investments">
-            <h2>Your Investments</h2>
+            <h2>Investițiile Tale</h2>
             <div id="investmentsList" class="investments-list">
-                <p class="empty-state">No investments yet. Add one to get started!</p>
+                <p class="empty-state">Nicio investiție încă. Adaugă una pentru a începe!</p>
             </div>
         </div>
 
         <!-- Add Investment Tab -->
         <div class="tab-content" id="add">
-            <h2>Add New Investment</h2>
+            <h2>Investitie noua</h2>
             <form id="addInvestmentForm" class="form">
                 <div class="form-group">
-                    <label>Amount (RON)</label>
+                    <label>Suma (RON)</label>
                     <input type="number" id="amount" placeholder="1000" min="0" step="0.01" required>
                 </div>
 
                 <div class="form-group">
-                    <label>Investment Date</label>
+                    <label>Data Investiției (DD/MM/YYYY)</label>
                     <input type="date" id="investDate" required>
                 </div>
 
                 <div class="form-group">
-                    <label>Interest Rate (%)</label>
-                    <input type="number" id="interestRate" placeholder="5" min="0" max="100" step="0.01" required>
+                    <label>Rata Dobânzii (%)</label>
+                    <input type="number" id="interestRate" placeholder="7" min="0" max="100" step="0.01" value="7" required>
                 </div>
 
                 <div class="form-group">
-                    <label>Notes</label>
-                    <textarea id="notes" placeholder="Enter any additional notes..." rows="3"></textarea>
+                    <label>Note</label>
+                    <textarea id="notes" placeholder="Introdu note suplimentare..." rows="3"></textarea>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Save Investment</button>
+                <button type="submit" class="btn btn-primary">Salvează Investiția</button>
             </form>
         </div>
 
         <!-- Statistics Tab -->
         <div class="tab-content" id="statistics">
-            <h2>Statistics</h2>
+            <h2>Statistici</h2>
             <div class="stats-container">
                 <div class="stat-card">
-                    <span class="stat-label">Total Invested</span>
+                    <span class="stat-label">Total Investit</span>
                     <span class="stat-value" id="totalInvested">0 RON</span>
                 </div>
                 <div class="stat-card">
-                    <span class="stat-label">Total Earnings</span>
+                    <span class="stat-label">Total Câștiguri</span>
                     <span class="stat-value" id="totalEarnings">0 RON</span>
                 </div>
                 <div class="stat-card">
-                    <span class="stat-label">Active Investments</span>
+                    <span class="stat-label">Investiții Active</span>
                     <span class="stat-value" id="activeCount">0</span>
                 </div>
             </div>
-        </div>
-
-        <!-- Debug Tab -->
-        <div class="tab-content" id="debug">
-            <h2>Debug Information</h2>
-            <div class="debug-info">
-                <p><strong>Database Status:</strong> <span id="dbStatus">Initializing...</span></p>
-                <p><strong>Total Investments:</strong> <span id="totalCount">0</span></p>
-                <p><strong>Last Sync:</strong> <span id="lastSync">Never</span></p>
-                <button class="btn btn-secondary" onclick="exportData()">Export JSON</button>
-                <button class="btn btn-secondary" onclick="showDatabaseContents()">View Database</button>
-            </div>
-            <div id="databaseContents" class="debug-output" style="display: none;"></div>
         </div>
     </div>
 
@@ -96,10 +85,10 @@
     <div id="detailsModal" class="modal">
         <div class="modal-content">
             <span class="close">&times;</span>
-            <h2>Investment Details</h2>
+            <h2>Detalii Investiție</h2>
             <div id="detailsContent"></div>
             <div class="modal-actions">
-                <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+                <button class="btn btn-secondary" onclick="closeModal()">Închide</button>
             </div>
         </div>
     </div>
@@ -108,12 +97,25 @@
     <div id="maturityModal" class="modal">
         <div class="modal-content">
             <span class="close">&times;</span>
-            <h2>Investment Matured!</h2>
+            <h2>Investiția a Maturizat!</h2>
             <div id="maturityContent"></div>
             <div class="modal-actions">
-                <button class="btn btn-primary" id="withdrawAllBtn">Withdraw All (Amount + Interest)</button>
-                <button class="btn" id="withdrawAmountBtn">Withdraw Amount, Keep Interest</button>
-                <button class="btn" id="keepInvestedBtn">Keep Everything Invested</button>
+                <button class="btn btn-primary" id="withdrawAllBtn">Retrage Totul (Suma + Dobândă)</button>
+                <button class="btn" id="withdrawAmountBtn">Retrage Suma, Reinvestește Dobânda</button>
+                <button class="btn" id="keepInvestedBtn">Ține Totul Investit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Edit Notes -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Editează Notă</h2>
+            <div id="editModalContent"></div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" id="editSaveBtn">Salvează</button>
+                <button class="btn btn-secondary" onclick="app.closeModal('editModal')">Anulează</button>
             </div>
         </div>
     </div>
