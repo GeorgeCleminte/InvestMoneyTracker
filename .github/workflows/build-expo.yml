@@ -29,6 +29,7 @@ jobs:
       working-directory: mobile
       run: eas build --platform android --non-interactive
       env:
+        EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         EAS_BUILD_PROFILE: production
         EAS_NO_VCS: true
       continue-on-error: true
